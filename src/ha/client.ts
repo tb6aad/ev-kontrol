@@ -1,3 +1,4 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
   Connection,
   HassEntities,
@@ -51,6 +52,34 @@ export async function connect(url: string, token: string): Promise<Connection> {
     if (err === ERR_CANNOT_CONNECT) throw new Error(t("Home Assistant'a ulaşılamadı. Adresi kontrol et."));
     throw new Error(t("Bağlantı hatası ({e})", { e: String(err) }));
   }
+}
+
+const norm = (u: string) => u.trim().replace(/\/+$/, "").toLowerCase();
+
+/**
+ * Kayıtlı adres yanıt vermediğinde ağda Home Assistant arar (yalnızca masaüstü).
+ * Bulunan her adayı kayıtlı token'la dener; token'ı kabul eden ilk adres bizim HA'dır.
+ * Başka birinin HA'sına ya da yanlış cihaza geçilmez: token tutmazsa aday atlanır.
+ */
+export async function findMovedHa(currentUrl: string, token: string): Promise<string | null> {
+  if (!isTauri()) return null;
+  let candidates: string[];
+  try {
+    candidates = await invoke<string[]>("discover_ha");
+  } catch {
+    return null;
+  }
+  for (const url of candidates) {
+    if (norm(url) === norm(currentUrl)) continue;
+    try {
+      const c = await connect(url, token);
+      c.close();
+      return url;
+    } catch {
+      /* bu aday bizim HA değil ya da ulaşılamıyor */
+    }
+  }
+  return null;
 }
 
 export async function fetchRegistries(conn: Connection): Promise<Registries> {

@@ -630,6 +630,8 @@ const en: Record<string, string> = {
   "Oda değiştirilemedi: {e}": "Could not change room: {e}",
   "Odayı değiştir": "Change room",
   "Bu varlığın HA'da kimliği (unique_id) yok; odası buradan değiştirilemez.": "This entity has no unique ID in HA, so its room can't be changed here.",
+  "Home Assistant'ın adresi değişmiş, yeni adres bulundu: {url}": "Home Assistant's address changed; found it at {url}",
+  "{url} yanıt vermiyor; adres değişmiş olabilir, ağda Home Assistant aranıyor…": "{url} isn't responding; its address may have changed, searching the network for Home Assistant…",
 };
 
 export default en;

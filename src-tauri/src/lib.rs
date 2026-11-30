@@ -40,6 +40,121 @@ fn token_delete() -> Result<(), String> {
     }
 }
 
+/* ---------------- HA adresi (dosyada) ---------------- */
+// WebView localStorage'ı diske geç yazıyor; elektrik kesilince ya da süreç zorla
+// kapanınca son adres kaybolup eskisine dönebiliyordu. Adres bu yüzden uygulama
+// klasöründe küçük bir dosyada, hemen diske yazılarak tutulur.
+
+fn url_file(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir.join("ha-url.txt"))
+}
+
+#[tauri::command]
+fn url_save(app: AppHandle, url: String) -> Result<(), String> {
+    use std::io::Write;
+    let path = url_file(&app)?;
+    let tmp = path.with_extension("tmp");
+    let mut f = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
+    f.write_all(url.trim().as_bytes()).map_err(|e| e.to_string())?;
+    f.sync_all().map_err(|e| e.to_string())?;
+    drop(f);
+    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn url_load(app: AppHandle) -> Result<Option<String>, String> {
+    match std::fs::read_to_string(url_file(&app)?) {
+        Ok(s) if !s.trim().is_empty() => Ok(Some(s.trim().to_string())),
+        Ok(_) => Ok(None),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/* ---------------- Ağda Home Assistant arama ---------------- */
+// Kayıtlı adres yanıt vermezse (ör. elektrik kesintisinden sonra modem yeni IP verdiyse)
+// yerel /24 ağda 80 ve 8123 portlarını tarar; /manifest.json'u Home Assistant olan
+// adresleri döndürür. Hangisinin bizim HA olduğunu arayüz kayıtlı token'la bağlanarak doğrular.
+
+fn local_ipv4() -> Option<std::net::Ipv4Addr> {
+    // Paket göndermez; yalnızca işletim sisteminin hangi arayüzü seçeceğini öğrenir
+    let sock = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    sock.connect("8.8.8.8:80").ok()?;
+    match sock.local_addr().ok()?.ip() {
+        std::net::IpAddr::V4(ip) if !ip.is_loopback() => Some(ip),
+        _ => None,
+    }
+}
+
+fn is_home_assistant(addr: std::net::SocketAddr, host: &str) -> bool {
+    use std::io::{Read, Write};
+    use std::time::Duration;
+    let Ok(mut s) = std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(400)) else {
+        return false;
+    };
+    let _ = s.set_read_timeout(Some(Duration::from_millis(1500)));
+    let _ = s.set_write_timeout(Some(Duration::from_millis(800)));
+    let req = format!("GET /manifest.json HTTP/1.0\r\nHost: {host}\r\nConnection: close\r\n\r\n");
+    if s.write_all(req.as_bytes()).is_err() {
+        return false;
+    }
+    let mut buf = Vec::new();
+    let _ = s.take(64 * 1024).read_to_end(&mut buf);
+    String::from_utf8_lossy(&buf).contains("Home Assistant")
+}
+
+fn scan_for_ha() -> Vec<String> {
+    use std::net::{SocketAddr, ToSocketAddrs};
+    let mut found: Vec<String> = Vec::new();
+    let mut push = |u: String| {
+        if !found.contains(&u) {
+            found.push(u);
+        }
+    };
+    // Önce HA'nın kendi duyurduğu ad (mDNS)
+    for port in [80u16, 8123] {
+        if let Ok(addrs) = ("homeassistant.local", port).to_socket_addrs() {
+            for a in addrs.filter(|a| a.is_ipv4()) {
+                if is_home_assistant(a, "homeassistant.local") {
+                    push(if port == 80 { format!("http://{}", a.ip()) } else { format!("http://{}:{port}", a.ip()) });
+                }
+            }
+        }
+    }
+    let Some(me) = local_ipv4() else { return found };
+    let [a, b, c, _] = me.octets();
+    let targets: Vec<SocketAddr> = (1..=254u8)
+        .filter(|d| *d != me.octets()[3])
+        .flat_map(|d| [80u16, 8123].map(move |p| SocketAddr::from(([a, b, c, d], p))))
+        .collect();
+    let hits = std::sync::Mutex::new(Vec::new());
+    std::thread::scope(|sc| {
+        for chunk in targets.chunks(8) {
+            let hits = &hits;
+            sc.spawn(move || {
+                for addr in chunk {
+                    if is_home_assistant(*addr, &addr.ip().to_string()) {
+                        hits.lock().unwrap().push(*addr);
+                    }
+                }
+            });
+        }
+    });
+    let mut hits = hits.into_inner().unwrap();
+    hits.sort();
+    for h in hits {
+        push(if h.port() == 80 { format!("http://{}", h.ip()) } else { format!("http://{}", h) });
+    }
+    found
+}
+
+#[tauri::command]
+async fn discover_ha() -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(scan_for_ha).await.map_err(|e| e.to_string())
+}
+
 /* ---------------- Tepsi / pencere davranışı ---------------- */
 
 struct Behavior {
@@ -196,6 +311,9 @@ pub fn run() {
             token_save,
             token_load,
             token_delete,
+            url_save,
+            url_load,
+            discover_ha,
             set_close_to_tray,
             set_hotkey,
             autostart_get,

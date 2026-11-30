@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Connection, HassEntities } from "home-assistant-js-websocket";
 import { ERR_INVALID_AUTH } from "home-assistant-js-websocket";
-import { connect, fetchRegistries, watchEntities, watchRegistries, Registries } from "./ha/client";
+import { connect, fetchRegistries, findMovedHa, watchEntities, watchRegistries, Registries } from "./ha/client";
 import { HaSettings, loadSettings, saveSettings, clearSettings, lastUrl } from "./ha/settings";
 import { activeStats, buildDevices } from "./ha/devices";
 import { fmtWatts, livePower } from "./ha/energy";
@@ -57,6 +57,7 @@ function AppInner() {
   /** Kayıtlı girişle bağlanmaya çalışırken kullanıcı giriş ekranını istedi mi */
   const [showLogin, setShowLogin] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [scanning, setScanning] = useState(false);
   const unsubRef = useRef<(() => void) | null>(null);
   const cancelRef = useRef(false);
   const { prefs, update } = usePrefs();
@@ -148,6 +149,19 @@ function AppInner() {
             break;
           }
           setAttempt(n);
+          // Adres değişmiş olabilir (modem yeni IP verdiyse): 2. denemede, sonra her 6 denemede bir ağı tara
+          if (n === 2 || n % 6 === 0) {
+            setScanning(true);
+            const moved = await findMovedHa(s.url, s.token);
+            setScanning(false);
+            if (cancelRef.current) break;
+            if (moved) {
+              notify("success", t("Home Assistant'ın adresi değişmiş, yeni adres bulundu: {url}", { url: moved }), { key: "moved" });
+              s = { ...s, url: moved };
+              persist = true;
+              continue;
+            }
+          }
           await new Promise((r) => setTimeout(r, Math.min(15_000, 2_000 * n)));
           if (cancelRef.current) break;
         }
@@ -210,7 +224,9 @@ function AppInner() {
           <p>{t("Home Assistant'a bağlanılıyor…")}</p>
           {attempt > 0 && (
             <p className="muted small">
-              {t("{url} şu an yanıt vermiyor, tekrar deneniyor ({n}. deneme). Ağ ya da HA açılınca kendiliğinden bağlanır.", { url: saved.url, n: attempt })}
+              {scanning
+                ? t("{url} yanıt vermiyor; adres değişmiş olabilir, ağda Home Assistant aranıyor…", { url: saved.url })
+                : t("{url} şu an yanıt vermiyor, tekrar deneniyor ({n}. deneme). Ağ ya da HA açılınca kendiliğinden bağlanır.", { url: saved.url, n: attempt })}
             </p>
           )}
           <button

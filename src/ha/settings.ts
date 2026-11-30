@@ -24,11 +24,31 @@ function readStored(): Stored | null {
   }
 }
 
-export async function loadSettings(): Promise<HaSettings | null> {
-  const s = readStored();
-  if (!s?.url) return null;
+/** Masaüstünde adres dosyada tutulur (url_save); localStorage yalnızca yedek. */
+async function fileUrl(): Promise<string | null> {
+  try {
+    return await invoke<string | null>("url_load");
+  } catch {
+    return null;
+  }
+}
 
-  if (!isTauri()) return s.token ? { url: s.url, token: s.token } : null;
+/** Adresi hem dosyaya (hemen diske) hem localStorage'a yazar. */
+export async function saveUrl(url: string) {
+  localStorage.setItem(KEY, JSON.stringify({ url }));
+  if (isTauri()) await invoke("url_save", { url });
+}
+
+export async function loadSettings(): Promise<HaSettings | null> {
+  const stored = readStored();
+  if (!isTauri()) return stored?.url && stored.token ? { url: stored.url, token: stored.token } : null;
+
+  const fromFile = await fileUrl();
+  const url = fromFile ?? stored?.url;
+  if (!url) return null;
+  // Eski sürümden yalnızca localStorage'da adres kaldıysa dosyaya taşı
+  if (!fromFile) await saveUrl(url).catch(() => {});
+  const s: Stored = { url, token: stored?.token };
 
   // Eski sürümden localStorage'da token kaldıysa Credential Manager'a taşı
   if (s.token) {
@@ -43,7 +63,7 @@ export async function loadSettings(): Promise<HaSettings | null> {
 export async function saveSettings(s: HaSettings) {
   if (isTauri()) {
     await invoke("token_save", { token: s.token });
-    localStorage.setItem(KEY, JSON.stringify({ url: s.url }));
+    await saveUrl(s.url);
   } else {
     localStorage.setItem(KEY, JSON.stringify(s));
   }
