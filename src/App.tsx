@@ -21,6 +21,7 @@ import Header from "./layout/Header";
 import Home from "./pages/Home";
 import Rooms from "./pages/Rooms";
 import AllDevices from "./pages/AllDevices";
+import KindPage from "./pages/KindPage";
 import EnergyPage from "./pages/EnergyPage";
 import Cameras from "./pages/Cameras";
 import SettingsPage from "./pages/SettingsPage";
@@ -303,6 +304,8 @@ function AppInner() {
             <main className={`content ${connected ? "" : "stale"}`} key={page}>
               {page === "dashboard" && <Home onOpen={setOpenKey} onNavigate={setPage} />}
               {page === "rooms" && <Rooms onOpen={setOpenKey} />}
+              {page === "lights" && <KindPage kind="light" onOpen={setOpenKey} />}
+              {page === "outlets" && <KindPage kind="outlet" onOpen={setOpenKey} />}
               {page === "devices" && <AllDevices onOpen={setOpenKey} />}
               {page === "buttons" && (
                 <SmartButtons conn={conn} entities={entities} registries={registries} baseUrl={settings.url} token={settings.token} />

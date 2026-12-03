@@ -6,11 +6,13 @@ import type { ConnStatus } from "../state/ha";
 import { t, tk } from "../i18n";
 
 export type Page =
-  | "dashboard" | "rooms" | "devices" | "buttons" | "motion" | "cameras" | "vacuum" | "automations" | "energy" | "settings";
+  | "dashboard" | "rooms" | "lights" | "outlets" | "devices" | "buttons" | "motion" | "cameras" | "vacuum" | "automations" | "energy" | "settings";
 
 export const NAV: { page: Page; label: string; icon: string }[] = [
   { page: "dashboard", label: tk("Kontrol Paneli"), icon: "home" },
   { page: "rooms", label: tk("Odalar"), icon: "rooms" },
+  { page: "lights", label: tk("Işıklar"), icon: "bulb" },
+  { page: "outlets", label: tk("Prizler"), icon: "plug" },
   { page: "devices", label: tk("Tüm Cihazlar"), icon: "devices" },
   { page: "buttons", label: tk("Akıllı Düğmeler"), icon: "button" },
   { page: "motion", label: tk("Hareket Sensörleri"), icon: "motion" },

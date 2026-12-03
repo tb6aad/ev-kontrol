@@ -8,6 +8,7 @@ import {
 import { useHa } from "../state/ha";
 import { useToast } from "../state/toast";
 import { canMove, moveToArea } from "../ha/areas";
+import { guessKind, type KindChoice } from "../ha/kinds";
 import { usePrefs } from "../state/prefs";
 import Toggle from "../components/Toggle";
 import Icon from "./Icon";
@@ -344,6 +345,7 @@ export default function DeviceDrawer({ device: d, onClose }: Props) {
           <dl>
             <dt>{t("Varlık")}</dt><dd><code>{p.entity_id}</code></dd>
             <dt>{t("Oda")}</dt><dd><RoomPicker device={d} /></dd>
+            <dt>{t("Tür")}</dt><dd><KindPicker device={d} /></dd>
             <dt>{t("Bağlantı")}</dt><dd>{offline ? t("HA bağlantısı yok") : unavailable ? t("Erişilemiyor") : t("Çevrimiçi")}</dd>
             <dt>{t("Son değişim")}</dt><dd>{new Date(p.last_changed).toLocaleString(locale())}</dd>
             {capabilities.length > 0 && (<><dt>{t("Desteklenen")}</dt><dd>{capabilities.join(", ")}</dd></>)}
@@ -418,6 +420,31 @@ function RoomPicker({ device }: { device: DeviceItem }) {
       <option value="">{t("Odasız")}</option>
       {areas.map((a) => (
         <option key={a.area_id} value={a.area_id}>{a.name}</option>
+      ))}
+    </select>
+  );
+}
+
+const KIND_LABEL: Record<KindChoice, string> = { light: tk("Işık"), outlet: tk("Priz"), none: tk("Hiçbiri") };
+
+/** Cihazın Işıklar / Prizler sayfasındaki yeri. Yalnızca bu bilgisayarda saklanır; HA'yı değiştirmez. */
+function KindPicker({ device }: { device: DeviceItem }) {
+  const { prefs, update } = usePrefs();
+  const guess = guessKind(device);
+  const chosen = prefs.kinds[device.key];
+  const auto = t("Otomatik ({kind})", { kind: t(KIND_LABEL[guess ?? "none"]) });
+  const change = (value: string) =>
+    update((p) => {
+      const kinds = { ...p.kinds };
+      if (value === "") delete kinds[device.key];
+      else kinds[device.key] = value as KindChoice;
+      return { ...p, kinds };
+    });
+  return (
+    <select className="room-select" value={chosen ?? ""} onChange={(e) => change(e.target.value)} title={t("Işıklar / Prizler sayfasında nerede görünsün")}>
+      <option value="">{auto}</option>
+      {(Object.keys(KIND_LABEL) as KindChoice[]).map((k) => (
+        <option key={k} value={k}>{t(KIND_LABEL[k])}</option>
       ))}
     </select>
   );

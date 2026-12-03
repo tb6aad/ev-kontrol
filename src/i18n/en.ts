@@ -632,6 +632,22 @@ const en: Record<string, string> = {
   "Bu varlığın HA'da kimliği (unique_id) yok; odası buradan değiştirilemez.": "This entity has no unique ID in HA, so its room can't be changed here.",
   "Home Assistant'ın adresi değişmiş, yeni adres bulundu: {url}": "Home Assistant's address changed; found it at {url}",
   "{url} yanıt vermiyor; adres değişmiş olabilir, ağda Home Assistant aranıyor…": "{url} isn't responding; its address may have changed, searching the network for Home Assistant…",
+  "Işıklar": "Lights",
+  "Prizler": "Outlets",
+  "Işık ya da oda ara…": "Search lights or rooms…",
+  "Priz ya da oda ara…": "Search outlets or rooms…",
+  "{n} ışık · {on} açık": "{n} lights · {on} on",
+  "{n} priz · {on} açık": "{n} outlets · {on} on",
+  "Işık bulunamadı": "No lights found",
+  "Priz bulunamadı": "No outlets found",
+  "Bir cihaz yanlış sayfadaysa ayrıntısını açıp \"Tür\" seçeneğinden değiştirebilirsin.": "If a device is on the wrong page, open its details and change \"Type\".",
+  "Odadaki ışıkları kapat": "Turn off lights in this room",
+  "Odadaki prizleri kapat": "Turn off outlets in this room",
+  "Tür": "Type",
+  "Priz": "Outlet",
+  "Hiçbiri": "Neither",
+  "Otomatik ({kind})": "Automatic ({kind})",
+  "Işıklar / Prizler sayfasında nerede görünsün": "Where it appears on the Lights / Outlets pages",
 };
 
 export default en;

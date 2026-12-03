@@ -1,6 +1,7 @@
 // Kullanıcı tercihleri (favoriler, sidebar). Yerel ve kalıcı; depolama yoksa sessizce varsayılana döner.
 import { useCallback, useEffect, useState } from "react";
 import { defaultLang, type Lang } from "../i18n";
+import type { KindChoice } from "../ha/kinds";
 
 const KEY = "ha-desktop.prefs";
 
@@ -16,9 +17,11 @@ export interface Prefs {
   pcControl: boolean;
   /** Arayüz dili */
   lang: Lang;
+  /** Işıklar/Prizler sayfası için elle seçilen tür (cihaz anahtarı → tür) */
+  kinds: Record<string, KindChoice>;
 }
 
-const DEFAULTS: Prefs = { favorites: [], sidebarCollapsed: false, closeToTray: true, hotkey: "Ctrl+Alt+H", pcControl: true, lang: defaultLang() };
+const DEFAULTS: Prefs = { favorites: [], sidebarCollapsed: false, closeToTray: true, hotkey: "Ctrl+Alt+H", pcControl: true, lang: defaultLang(), kinds: {} };
 
 function read(): Prefs {
   try {
