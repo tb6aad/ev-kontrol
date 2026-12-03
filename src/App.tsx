@@ -1,3 +1,4 @@
+import { isTauri } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Connection, HassEntities } from "home-assistant-js-websocket";
 import { ERR_INVALID_AUTH } from "home-assistant-js-websocket";
@@ -247,7 +248,7 @@ function AppInner() {
   if (!conn || !registries || !settings) {
     return (
       <Login
-        initial={{ url: settings?.url ?? saved?.url ?? lastUrl() ?? "http://homeassistant.local:8123", token: "" }}
+        initial={{ url: settings?.url ?? saved?.url ?? lastUrl() ?? (isTauri() ? "http://homeassistant.local:8123" : window.location.origin), token: "" }}
         hasSavedToken={!!saved}
         error={error}
         busy={busy}

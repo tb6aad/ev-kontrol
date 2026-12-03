@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isTauri } from "@tauri-apps/api/core";
 import { accelFromEvent, DEFAULT_HOTKEY, getAutostart, prettyAccel, setAutostart } from "../state/desktop";
 import { useToast } from "../state/toast";
 import { PC_COMMANDS } from "../state/pcControl";
@@ -51,7 +52,7 @@ export default function SettingsPage({ onLogout }: Props) {
           <dt>{t("Adres")}</dt><dd>{settings.url}</dd>
           <dt>{t("Durum")}</dt><dd><span className={`dot ${status}`} /> {t(STATUS_TEXT[status])}</dd>
           {version && (<><dt>{t("HA sürümü")}</dt><dd>{version}</dd></>)}
-          <dt>{t("Kimlik")}</dt><dd>{t("Uzun ömürlü erişim jetonu · Windows Kimlik Bilgisi Yöneticisi'nde saklanıyor (burada gösterilmez)")}</dd>
+          <dt>{t("Kimlik")}</dt><dd>{isTauri() ? t("Uzun ömürlü erişim jetonu · Windows Kimlik Bilgisi Yöneticisi'nde saklanıyor (burada gösterilmez)") : t("Uzun ömürlü erişim jetonu · bu tarayıcıda saklanıyor (burada gösterilmez)")}</dd>
           <dt>{t("Cihaz")}</dt><dd>{t("{d} cihaz · {e} varlık", { d: devices.length, e: Object.keys(entities).length })}</dd>
         </dl>
         <div className="row-actions">
@@ -59,7 +60,7 @@ export default function SettingsPage({ onLogout }: Props) {
             <button className="btn-small danger" onClick={() => setConfirmLogout(true)}>{t("Çıkış yap ve token'ı sil")}</button>
           ) : (
             <div className="confirm">
-              <span>{t("Kayıtlı token bu bilgisayardan silinecek; bir dahaki açılışta tekrar girmen gerekecek.")}</span>
+              <span>{isTauri() ? t("Kayıtlı token bu bilgisayardan silinecek; bir dahaki açılışta tekrar girmen gerekecek.") : t("Kayıtlı token bu tarayıcıdan silinecek; bir dahaki açılışta tekrar girmen gerekecek.")}</span>
               <button className="btn-small danger" onClick={onLogout}>{t("Evet, çıkış yap")}</button>
               <button className="btn-small" onClick={() => setConfirmLogout(false)}>{t("Vazgeç")}</button>
             </div>
@@ -67,9 +68,9 @@ export default function SettingsPage({ onLogout }: Props) {
         </div>
       </section>
 
-      <DesktopSettings />
+      {isTauri() && <DesktopSettings />}
 
-      <PcControlSettings />
+      {isTauri() && <PcControlSettings />}
 
       <section className="panel-card">
         <div className="panel-head"><h2>{t("Görünüm")}</h2></div>

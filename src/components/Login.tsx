@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isTauri } from "@tauri-apps/api/core";
 import { HaSettings } from "../ha/settings";
 import { t } from "../i18n";
 
@@ -43,9 +44,11 @@ export default function Login({ initial, hasSavedToken, error, busy, onSubmit }:
         </label>
         <p className="hint">
           {hasSavedToken ? (
-            <>{t("Token bu bilgisayarda kayıtlı; değiştirmek istemiyorsan boş bırak.")}</>
+            <>{isTauri() ? t("Token bu bilgisayarda kayıtlı; değiştirmek istemiyorsan boş bırak.") : t("Token bu tarayıcıda kayıtlı; değiştirmek istemiyorsan boş bırak.")}</>
           ) : (
-            <>{t("HA → Profil → Güvenlik → Uzun ömürlü erişim jetonları → Jeton oluştur. Bir kez girmen yeter; Windows'ta güvenle saklanır.")}</>
+            <>{isTauri()
+              ? t("HA → Profil → Güvenlik → Uzun ömürlü erişim jetonları → Jeton oluştur. Bir kez girmen yeter; Windows'ta güvenle saklanır.")
+              : t("HA → Profil → Güvenlik → Uzun ömürlü erişim jetonları → Jeton oluştur. Token bu tarayıcıda saklanır; bu cihaz için ayrı bir jeton oluştur, cihaz kaybolursa yalnızca onu silersin.")}</>
           )}
         </p>
 

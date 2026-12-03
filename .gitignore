@@ -26,3 +26,4 @@ dist-ssr
 # Yerel araç ayarları
 .claude/
 src-tauri/icons.tauri-default/
+dist-web

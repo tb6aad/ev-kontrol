@@ -648,6 +648,10 @@ const en: Record<string, string> = {
   "Hiçbiri": "Neither",
   "Otomatik ({kind})": "Automatic ({kind})",
   "Işıklar / Prizler sayfasında nerede görünsün": "Where it appears on the Lights / Outlets pages",
+  "Uzun ömürlü erişim jetonu · bu tarayıcıda saklanıyor (burada gösterilmez)": "Long-lived access token · stored in this browser (not shown here)",
+  "Kayıtlı token bu tarayıcıdan silinecek; bir dahaki açılışta tekrar girmen gerekecek.": "The saved token will be removed from this browser; you'll need to enter it again next time.",
+  "HA → Profil → Güvenlik → Uzun ömürlü erişim jetonları → Jeton oluştur. Token bu tarayıcıda saklanır; bu cihaz için ayrı bir jeton oluştur, cihaz kaybolursa yalnızca onu silersin.": "HA → Profile → Security → Long-lived access tokens → Create token. The token is stored in this browser; create a separate token for this device so you can revoke just that one if it's lost.",
+  "Token bu tarayıcıda kayıtlı; değiştirmek istemiyorsan boş bırak.": "A token is saved in this browser; leave this empty to keep it.",
 };
 
 export default en;

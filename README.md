@@ -29,6 +29,17 @@ npm test                                  # birim testleri (çeviri eksiklerini 
 
 İlk açılışta Home Assistant adresini (ör. `http://homeassistant.local:8123`) ve bir **uzun ömürlü erişim token'ı** girin. Token'ı HA'da *Profil → Güvenlik → Uzun ömürlü erişim token'ları* bölümünden oluşturabilirsiniz.
 
+## Tablet / telefon (web sürümü)
+
+Arayüz tarayıcıda da çalışır. Home Assistant'ın `www` klasöründen sunulunca aynı adresten açıldığı için ek ayar gerekmez:
+
+```bash
+npm run build:web
+# dist-web/ içeriğini HA'da /config/www/ev-kontrol/ klasörüne kopyala
+```
+
+Tablette `http://<HA-adresi>/local/ev-kontrol/index.html` adresini aç, ardından tarayıcı menüsünden "Ana ekrana ekle". Web sürümünde token tarayıcıda saklanır; bu cihaz için ayrı bir uzun ömürlü jeton oluştur. Tepsi, kısayol ve bilgisayar kontrolü yalnızca masaüstünde vardır.
+
 ## Güvenlik
 
 - Token, Windows Kimlik Bilgisi Yöneticisi'nde saklanır; dosyaya ya da loglara yazılmaz.
