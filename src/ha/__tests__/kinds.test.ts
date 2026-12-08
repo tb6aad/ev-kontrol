@@ -34,3 +34,23 @@ describe("ışık / priz ayrımı", () => {
     expect(kindOf(d, { h: "none" })).toBeNull();
   });
 });
+
+describe("çok kanallı anahtar", () => {
+  it("numaralı iki switch ayrı kart olur: Salon Lambası 1.1 / 1.2", async () => {
+    const { splitChannels } = await import("../devices");
+    const a = ent("switch.s1_1", "Salon Lambası 1 Anahtar (1)");
+    const b = ent("switch.s1_2", "Salon Lambası 1 Anahtar (2)");
+    const parts = splitChannels({ key: "dev", name: "Salon Lambası 1", area: "Salon", areaId: "salon", deviceId: "dev", entities: [a, b], primary: a });
+    expect(parts.map((p) => [p.key, p.name, p.primary.entity_id])).toEqual([
+      ["dev#1", "Salon Lambası 1.1", "switch.s1_1"],
+      ["dev#2", "Salon Lambası 1.2", "switch.s1_2"],
+    ]);
+    expect(guessKind(parts[0])).toBe("light");
+  });
+  it("tek kanallı cihaz bölünmez; adı düğme olan ne ışık ne priz", async () => {
+    const { splitChannels } = await import("../devices");
+    const a = ent("switch.x", "Abajur");
+    expect(splitChannels(dev("x", "Abajur", a))).toHaveLength(1);
+    expect(guessKind(dev("y", "Akıllı Düğme 3.1", ent("switch.d", "Akıllı Düğme 3 Anahtar (1)", { device_class: "outlet" })))).toBeNull();
+  });
+});

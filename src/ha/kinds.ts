@@ -9,6 +9,8 @@ export type KindChoice = Kind | "none";
 
 const LIGHT_WORDS = /lamba|ışık|isik|abajur|avize|aydınlatma|aydinlatma|spot|\bled\b|anahtar|light|lamp|bulb/i;
 const OUTLET_WORDS = /priz|plug|outlet|socket/i;
+/** Düğme olarak kullanılan anahtarlar ne ışık ne priz */
+const BUTTON_WORDS = /düğme|dugme|button/i;
 
 /** Ada ve türe bakarak tahmin; uymayan cihazlar için null. */
 export function guessKind(d: DeviceItem): Kind | null {
@@ -17,6 +19,7 @@ export function guessKind(d: DeviceItem): Kind | null {
   if (domain === "light") return "light";
   if (domain !== "switch") return null;
   const text = `${d.name} ${(p.attributes.friendly_name as string) ?? ""}`.toLocaleLowerCase("tr");
+  if (BUTTON_WORDS.test(text)) return null;
   if (LIGHT_WORDS.test(text)) return "light";
   if (OUTLET_WORDS.test(text) || p.attributes.device_class === "outlet") return "outlet";
   return null;

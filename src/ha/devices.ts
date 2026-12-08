@@ -104,7 +104,33 @@ export function buildDevices(entities: HassEntities, reg: Registries): DeviceIte
       power: power !== sorted[0] ? power : undefined,
     });
   }
-  return out;
+  return out.flatMap(splitChannels);
+}
+
+/** "… Anahtar (2)" → 2 */
+const channelNo = (e: HassEntity) => /\((\d+)\)\s*$/.exec(friendly(e))?.[1];
+
+/**
+ * Çok kanallı anahtarlar (ör. Sonoff M5 ikili): cihazda numaralı birden çok switch/light
+ * varsa her kanal ayrı kart olur: "Salon Lambası 1" → "Salon Lambası 1.1", "Salon Lambası 1.2".
+ * Kanalla aynı numaralı diğer varlıklar (ör. "Tanımlama (2)") o kartta kalır.
+ */
+export function splitChannels(d: DeviceItem): DeviceItem[] {
+  const dom = domainOf(d.primary.entity_id);
+  if (dom !== "switch" && dom !== "light") return [d];
+  const channels = d.entities.filter((e) => domainOf(e.entity_id) === dom && channelNo(e));
+  if (channels.length < 2) return [d];
+  return channels.map((ch) => {
+    const n = channelNo(ch)!;
+    return {
+      ...d,
+      key: `${d.key}#${n}`,
+      name: `${d.name}.${n}`,
+      entities: [ch, ...d.entities.filter((e) => e !== ch && channelNo(e) === n)],
+      primary: ch,
+      power: undefined,
+    };
+  });
 }
 
 const STATE_TR: Record<string, string> = {
