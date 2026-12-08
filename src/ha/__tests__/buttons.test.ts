@@ -54,3 +54,15 @@ describe("anahtar tabanlı düğmeler", () => {
     expect(buttonCandidates(entities, registries, b).map((c) => c.name)).toEqual(["Priz"]);
   });
 });
+
+describe("Matter kurulum kodu", () => {
+  it("tireli/boşluklu 11 ve 21 haneli kodlar ile MT: kabul edilir, diğerleri edilmez", async () => {
+    const { normalizeCode } = await import("../matter");
+    expect(normalizeCode("3497-011-2332")).toEqual({ ok: true, code: "34970112332" });
+    expect(normalizeCode(" 3497 011 2332 ")).toEqual({ ok: true, code: "34970112332" });
+    expect(normalizeCode("749701123365521327694")).toEqual({ ok: true, code: "749701123365521327694" });
+    expect(normalizeCode("mt:y.k9042c00ka0648g00")).toEqual({ ok: true, code: "MT:Y.K9042C00KA0648G00" });
+    expect(normalizeCode("")).toEqual({ ok: false, reason: "empty" });
+    expect(normalizeCode("1234-567")).toEqual({ ok: false, reason: "format" });
+  });
+});

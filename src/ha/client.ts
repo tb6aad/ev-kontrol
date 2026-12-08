@@ -23,6 +23,7 @@ export interface DeviceEntry {
   model?: string | null;
   manufacturer?: string | null;
   labels?: string[];
+  identifiers?: [string, string][];
 }
 export interface EntityEntry {
   entity_id: string;

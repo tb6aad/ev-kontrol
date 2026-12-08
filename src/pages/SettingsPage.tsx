@@ -9,6 +9,7 @@ import { STATUS_TEXT } from "../layout/Sidebar";
 import { LANGS, t } from "../i18n";
 import Toggle from "../components/Toggle";
 import Icon from "../ui/Icon";
+import MatterAdd from "../components/MatterAdd";
 
 interface Props {
   onLogout: () => void;
@@ -67,6 +68,8 @@ export default function SettingsPage({ onLogout }: Props) {
           )}
         </div>
       </section>
+
+      <MatterAdd />
 
       {isTauri() && <DesktopSettings />}
 

@@ -408,3 +408,11 @@ button.widget:hover { border-color: var(--accent); }
 .add-group h5 { margin: 12px 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
 .add-group { margin-bottom: 8px; }
 .btn-head .danger-link { background: none; border: 0; cursor: pointer; }
+
+.matter-add .steps { margin: 4px 0 12px; padding-left: 20px; line-height: 1.6; }
+.matter-code { display: flex; gap: 8px; flex-wrap: wrap; }
+.matter-code input { flex: 1; min-width: 220px; font-family: ui-monospace, Consolas, monospace; letter-spacing: .04em; }
+.matter-new { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+.matter-form { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.matter-form label { display: flex; flex-direction: column; gap: 4px; }
+.matter-form label.check { flex-direction: row; align-items: center; gap: 6px; padding-bottom: 8px; }
