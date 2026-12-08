@@ -64,6 +64,21 @@ function classify(e: HassEntity): SlotKind {
 
 const trailingNum = (id: string) => Number(id.match(/(\d+)$/)?.[1] ?? 0);
 
+/** HA'da bu etiketi taşıyan anahtar cihazları da düğme sayılır. */
+export const BUTTON_LABEL = "akilli_dugme";
+/** Anahtar (switch) tabanlı düğmeler: duvar anahtarı ya da röle; basış = röle durum değişimi */
+const SWITCH_BUTTON_NAME = /düğme|dugme|button/i;
+const SWITCH_DOMAINS = new Set(["switch", "light"]);
+export const isSwitchSlot = (s: Pick<Slot, "entityId">) => SWITCH_DOMAINS.has(s.entityId.split(".")[0]);
+
+function switchSlots(e: HassEntity): Slot[] {
+  return [
+    { key: `${e.entity_id}|*`, entityId: e.entity_id, eventType: "*", kind: "press", label: t("Her basış") },
+    { key: `${e.entity_id}|on`, entityId: e.entity_id, eventType: "on", kind: "press", label: t("Açılınca") },
+    { key: `${e.entity_id}|off`, entityId: e.entity_id, eventType: "off", kind: "press", label: t("Kapanınca") },
+  ];
+}
+
 export function discoverButtons(entities: HassEntities, reg: Registries): SmartButton[] {
   const entReg = new Map(reg.entities.map((e) => [e.entity_id, e]));
   const devices = new Map(reg.devices.map((d) => [d.id, d]));
@@ -84,6 +99,35 @@ export function discoverButtons(entities: HassEntities, reg: Registries): SmartB
   }
 
   const out: SmartButton[] = [];
+
+  // Anahtar tabanlı düğmeler: "akilli_dugme" etiketli ya da adında "düğme" geçen cihazlar
+  for (const dev of reg.devices) {
+    if (byDevice.has(dev.id)) continue;
+    const name = dev.name_by_user || dev.name || "";
+    if (!(dev.labels ?? []).includes(BUTTON_LABEL) && !SWITCH_BUTTON_NAME.test(name)) continue;
+    const sw = reg.entities
+      .filter((r) => r.device_id === dev.id && !r.disabled_by && !r.entity_category && SWITCH_DOMAINS.has(r.entity_id.split(".")[0]))
+      .map((r) => entities[r.entity_id])
+      .filter((e): e is HassEntity => !!e)
+      .sort((a, b) => trailingNum(a.entity_id) - trailingNum(b.entity_id) || a.entity_id.localeCompare(b.entity_id));
+    if (!sw.length) continue;
+    const battery = Object.values(entities).find(
+      (x) =>
+        entReg.get(x.entity_id)?.device_id === dev.id &&
+        x.attributes.device_class === "battery" &&
+        (x.entity_id.startsWith("sensor.") || x.entity_id.startsWith("binary_sensor.")),
+    );
+    out.push({
+      deviceId: dev.id,
+      name: name || sw[0].entity_id,
+      model: dev.model ?? "",
+      area: (dev.area_id && areaName.get(dev.area_id)) || t("Odasız"),
+      entityIds: sw.map((e) => e.entity_id),
+      channels: sw.map((e, i) => ({ label: sw.length > 1 ? t("Kanal {n}", { n: i + 1 }) : t("Düğme"), slots: switchSlots(e) })),
+      battery,
+    });
+  }
+
   for (const [devId, list] of byDevice) {
     const dev = devices.get(devId);
     list.sort((a, b) => trailingNum(a.entity_id) - trailingNum(b.entity_id) || a.entity_id.localeCompare(b.entity_id));
@@ -226,6 +270,8 @@ function turnSequence(slot: Slot, a: Assignment) {
   return [{ action: "light.turn_on", target: { entity_id: a.target }, data: { brightness_step_pct: step } }];
 }
 
+const PHYSICAL_TEMPLATE = "{{ trigger.to_state.context.user_id is none and trigger.to_state.context.parent_id is none }}";
+
 const DESC_PRESS: Record<string, string> = { toggle: tk("aç/kapat"), on: tk("aç"), off: tk("kapat"), run: tk("çalıştır") };
 
 export function buildAutomation(
@@ -240,7 +286,11 @@ export function buildAutomation(
   const options = used.map((s) => {
     const a = mapping[s.key];
     const conditions: unknown[] = [{ condition: "trigger", id: objId(s.entityId) }];
-    if (s.eventType !== "*") {
+    if (isSwitchSlot(s)) {
+      // Yalnızca elle (fiziksel) basış: HA'nın, uygulamanın ya da otomasyonların açıp kapatması sayılmaz
+      conditions.push({ condition: "template", value_template: PHYSICAL_TEMPLATE });
+      if (s.eventType !== "*") conditions.push({ condition: "state", entity_id: s.entityId, state: s.eventType });
+    } else if (s.eventType !== "*") {
       conditions.push({ condition: "template", value_template: `{{ trigger.to_state.attributes.get('event_type') == '${s.eventType}' }}` });
     }
     const sequence =
@@ -278,7 +328,8 @@ export function buildAutomation(
     triggers: usedEntities.map((id) => ({
       trigger: "state",
       entity_id: id,
-      not_from: ["unavailable"],
+      // Anahtarda "unknown → on" (yeniden bağlanma) basış değildir; olay varlığında ilk basış unknown'dan gelir
+      not_from: isSwitchSlot({ entityId: id }) ? ["unavailable", "unknown"] : ["unavailable"],
       not_to: ["unavailable", "unknown"],
       id: objId(id),
     })),

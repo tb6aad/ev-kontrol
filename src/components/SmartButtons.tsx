@@ -77,7 +77,9 @@ export default function SmartButtons({ conn, entities, registries, baseUrl, toke
         const before = prev.current[id];
         prev.current[id] = e.state;
         if (before !== undefined && before !== e.state && e.state !== "unavailable" && e.state !== "unknown") {
-          updates[b.deviceId] = { entityId: id, eventType: String(e.attributes.event_type ?? ""), at: Date.now() };
+          // Anahtar tabanlı düğmede "olay türü" yeni durumdur (on/off)
+          const eventType = id.startsWith("event.") ? String(e.attributes.event_type ?? "") : e.state;
+          updates[b.deviceId] = { entityId: id, eventType, at: Date.now() };
         }
       }
     }
