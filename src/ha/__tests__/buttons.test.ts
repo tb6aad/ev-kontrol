@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
-import { buildAutomation, discoverButtons } from "../buttons";
+import { buildAutomation, buttonCandidates, discoverButtons } from "../buttons";
 import type { Registries } from "../client";
 
 const ent = (id: string, name: string, state = "off"): HassEntity => ({
@@ -45,5 +45,12 @@ describe("anahtar tabanlı düğmeler", () => {
     const conds = JSON.stringify(cfg.actions);
     expect(conds).toContain("context.user_id is none");
     expect(conds).toContain('"state":"on"');
+  });
+
+  it("etiketle eklenen çıkarılabilir; eklenebilecekler listesinde yalnızca düğme olmayanlar var", () => {
+    const b = discoverButtons(entities, registries);
+    expect(b.find((x) => x.deviceId === "s1")!.source).toBe("label");
+    expect(b.find((x) => x.deviceId === "d3")!.source).toBe("name");
+    expect(buttonCandidates(entities, registries, b).map((c) => c.name)).toEqual(["Priz"]);
   });
 });

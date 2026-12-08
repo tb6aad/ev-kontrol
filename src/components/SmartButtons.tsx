@@ -6,8 +6,8 @@ import {
   AutomationConfig, deleteAutomation, getConfig, listAutomations, saveAutomation, setEnabled,
 } from "../ha/automations";
 import {
-  Assignment, Mapping, Slot, SmartButton, automationIdFor, buildAutomation, deriveMapping, discoverButtons,
-  readMapping, referencesButton,
+  Assignment, Mapping, Slot, SmartButton, automationIdFor, buildAutomation, buttonCandidates, deriveMapping, discoverButtons,
+  readMapping, referencesButton, setButtonLabel,
 } from "../ha/buttons";
 import { formatState } from "../ha/devices";
 import Toggle from "./Toggle";
@@ -43,6 +43,9 @@ export default function SmartButtons({ conn, entities, registries, baseUrl, toke
   const buttons = useMemo(() => discoverButtons(entities, registries), [entities, registries]);
   const [selected, setSelected] = useState<string | null>(null);
   const btn = buttons.find((b) => b.deviceId === selected) ?? buttons[0];
+  const [adding, setAdding] = useState(false);
+  // Eklenen cihaz kayıt güncellemesi gelince listede belirir; o zamana kadar seçimi bekletir
+  const labelsOf = (id: string) => registries.devices.find((d) => d.id === id)?.labels ?? [];
 
   // Tüm otomasyon yapılandırmaları (çakışmaları ve bizim ürettiğimizi bulmak için)
   const autos = useMemo(() => listAutomations(entities), [entities]);
@@ -86,21 +89,47 @@ export default function SmartButtons({ conn, entities, registries, baseUrl, toke
     if (Object.keys(updates).length) setLastPress((p) => ({ ...p, ...updates }));
   }, [entities, buttons]);
 
-  if (buttons.length === 0) {
-    return <div className="placeholder">{t("Home Assistant'ta akıllı düğme bulunamadı.")}</div>;
+  const picker = adding && (
+    <AddButtonPanel
+      conn={conn}
+      entities={entities}
+      registries={registries}
+      buttons={buttons}
+      labelsOf={labelsOf}
+      onClose={() => setAdding(false)}
+      onAdded={(id) => {
+        setSelected(id);
+        setAdding(false);
+      }}
+    />
+  );
+
+  if (buttons.length === 0 || !btn) {
+    return (
+      <div className="buttons-page">
+        <div className="placeholder">{t("Home Assistant'ta akıllı düğme bulunamadı.")}</div>
+        {picker || (
+          <button className="btn-primary" onClick={() => setAdding(true)}>
+            <Icon name="plus" size={16} /> {t("Düğme ekle")}
+          </button>
+        )}
+      </div>
+    );
   }
 
   return (
     <div className="buttons-page">
-      {buttons.length > 1 && (
-        <div className="chips tabs">
-          {buttons.map((b) => (
-            <button key={b.deviceId} className={b.deviceId === btn.deviceId ? "active" : ""} onClick={() => setSelected(b.deviceId)}>
-              {b.name} <span className="muted small">· {b.area}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="chips tabs">
+        {buttons.map((b) => (
+          <button key={b.deviceId} className={b.deviceId === btn.deviceId ? "active" : ""} onClick={() => setSelected(b.deviceId)}>
+            {b.name} <span className="muted small">· {b.area}</span>
+          </button>
+        ))}
+        <button className={adding ? "active" : ""} onClick={() => setAdding((v) => !v)} title={t("Bir anahtarı ya da röleyi düğme olarak ekle")}>
+          <Icon name="plus" size={14} /> {t("Düğme ekle")}
+        </button>
+      </div>
+      {picker}
       <ButtonEditor
         key={btn.deviceId}
         btn={btn}
@@ -113,8 +142,91 @@ export default function SmartButtons({ conn, entities, registries, baseUrl, toke
         baseUrl={baseUrl}
         token={token}
         onSaved={() => setReloadTick((t) => t + 1)}
+        onRemove={
+          btn.source === "label"
+            ? async (deleteAuto) => {
+                if (deleteAuto) await deleteAutomation(baseUrl, token, automationIdFor(btn.deviceId));
+                await setButtonLabel(conn, btn.deviceId, false, labelsOf(btn.deviceId));
+                setSelected(null);
+                setReloadTick((t) => t + 1);
+              }
+            : undefined
+        }
       />
     </div>
+  );
+}
+
+/* ============== Düğme ekleme ============== */
+
+interface AddProps {
+  conn: Connection;
+  entities: HassEntities;
+  registries: Registries;
+  buttons: SmartButton[];
+  labelsOf: (id: string) => string[];
+  onClose: () => void;
+  onAdded: (deviceId: string) => void;
+}
+
+function AddButtonPanel({ conn, entities, registries, buttons, labelsOf, onClose, onAdded }: AddProps) {
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const q = query.trim().toLocaleLowerCase("tr");
+  const list = useMemo(() => buttonCandidates(entities, registries, buttons), [entities, registries, buttons]).filter(
+    (c) => !q || `${c.name} ${c.area} ${c.model}`.toLocaleLowerCase("tr").includes(q),
+  );
+  const groups = new Map<string, typeof list>();
+  for (const c of list) groups.set(c.area, [...(groups.get(c.area) ?? []), c]);
+
+  async function add(id: string) {
+    setBusy(id);
+    setErr(null);
+    try {
+      await setButtonLabel(conn, id, true, labelsOf(id));
+      onAdded(id);
+    } catch (e) {
+      setErr(`${t("Hata")}: ${(e as { message?: string })?.message ?? String(e)}`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section className="channel add-button">
+      <div className="add-head">
+        <h4>{t("Düğme ekle")}</h4>
+        <label className="search-box">
+          <Icon name="search" size={16} />
+          <input autoFocus placeholder={t("Cihaz ya da oda ara…")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <span style={{ flex: 1 }} />
+        <button className="btn-small" onClick={onClose}>
+          {t("Kapat|pencere")}
+        </button>
+      </div>
+      <p className="muted small">
+        {t("Açılıp kapanan cihazlar (duvar anahtarı, röle, akıllı priz) düğme olarak eklenebilir. Her açılıp kapanma bir basış sayılır. Kablosuz kumandalar kendiliğinden listelenir.")}
+      </p>
+      {err && <p className="error-text">{err}</p>}
+      {list.length === 0 ? (
+        <p className="muted">{t("Eklenebilecek cihaz yok.")}</p>
+      ) : (
+        [...groups.entries()].map(([area, items]) => (
+          <div key={area} className="add-group">
+            <h5>{area}</h5>
+            <div className="chips">
+              {items.map((c) => (
+                <button key={c.deviceId} disabled={busy !== null} onClick={() => add(c.deviceId)} title={c.model}>
+                  <Icon name="plus" size={14} /> {busy === c.deviceId ? t("Ekleniyor…") : c.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))
+      )}
+    </section>
   );
 }
 
@@ -131,9 +243,11 @@ interface EditorProps {
   baseUrl: string;
   token: string;
   onSaved: () => void;
+  /** Yalnızca kullanıcının eklediği düğmelerde: listeden çıkar (isteğe bağlı otomasyonunu da sil) */
+  onRemove?: (deleteAuto: boolean) => Promise<void>;
 }
 
-function ButtonEditor({ btn, conn, entities, registries, configs, autos, lastPress, baseUrl, token, onSaved }: EditorProps) {
+function ButtonEditor({ btn, conn, entities, registries, configs, autos, lastPress, baseUrl, token, onSaved, onRemove }: EditorProps) {
   const managedId = automationIdFor(btn.deviceId);
   const managedAuto = autos.find((a) => a.configId === managedId);
   const managedCfg = managedAuto ? configs[managedAuto.entityId] : undefined;
@@ -168,6 +282,7 @@ function ButtonEditor({ btn, conn, entities, registries, configs, autos, lastPre
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [disableOthers, setDisableOthers] = useState(true);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const [, force] = useState(0);
 
   // "x sn önce" yazısını tazele
@@ -266,7 +381,40 @@ function ButtonEditor({ btn, conn, entities, registries, configs, autos, lastPre
           </span>
         </div>
         <div className={`last-press ${lastPress && Date.now() - lastPress.at < 2000 ? "live" : ""}`}>{lastText}</div>
+        {onRemove && !confirmRemove && (
+          <button className="link danger-link small" onClick={() => setConfirmRemove(true)}>
+            {t("Düğmelerden çıkar")}
+          </button>
+        )}
       </header>
+      {onRemove && confirmRemove && (
+        <div className="room-confirm">
+          <span>
+            {managedAuto
+              ? t("{name} düğme listesinden çıkarılacak ve bu sayfada kurduğun otomasyonu silinecek. Cihazın kendisine dokunulmaz.", { name: btn.name })
+              : t("{name} düğme listesinden çıkarılacak. Cihazın kendisine dokunulmaz.", { name: btn.name })}
+          </span>{" "}
+          <button
+            className="btn-small"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await onRemove(!!managedAuto);
+              } catch (e) {
+                setMsg(`${t("Hata")}: ${(e as { message?: string })?.message ?? String(e)}`);
+                setBusy(false);
+                setConfirmRemove(false);
+              }
+            }}
+          >
+            {t("Evet, çıkar")}
+          </button>{" "}
+          <button className="btn-small" onClick={() => setConfirmRemove(false)}>
+            {t("Vazgeç")}
+          </button>
+        </div>
+      )}
 
       {btn.channels.map((ch) => (
         <section key={ch.label} className="channel">

@@ -1,4 +1,4 @@
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type { Connection, HassEntities, HassEntity } from "home-assistant-js-websocket";
 import type { Registries } from "./client";
 import type { AutomationConfig } from "./automations";
 import { t, tk } from "../i18n";
@@ -31,6 +31,8 @@ export interface SmartButton {
   entityIds: string[];
   channels: Channel[];
   battery?: HassEntity;
+  /** event: kendiliğinden bulunan kumanda; label: kullanıcının eklediği (çıkarılabilir); name: adında "düğme" geçen */
+  source: "event" | "label" | "name";
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -104,12 +106,9 @@ export function discoverButtons(entities: HassEntities, reg: Registries): SmartB
   for (const dev of reg.devices) {
     if (byDevice.has(dev.id)) continue;
     const name = dev.name_by_user || dev.name || "";
-    if (!(dev.labels ?? []).includes(BUTTON_LABEL) && !SWITCH_BUTTON_NAME.test(name)) continue;
-    const sw = reg.entities
-      .filter((r) => r.device_id === dev.id && !r.disabled_by && !r.entity_category && SWITCH_DOMAINS.has(r.entity_id.split(".")[0]))
-      .map((r) => entities[r.entity_id])
-      .filter((e): e is HassEntity => !!e)
-      .sort((a, b) => trailingNum(a.entity_id) - trailingNum(b.entity_id) || a.entity_id.localeCompare(b.entity_id));
+    const labeled = (dev.labels ?? []).includes(BUTTON_LABEL);
+    if (!labeled && !SWITCH_BUTTON_NAME.test(name)) continue;
+    const sw = switchEntitiesOf(dev.id, entities, reg);
     if (!sw.length) continue;
     const battery = Object.values(entities).find(
       (x) =>
@@ -125,6 +124,7 @@ export function discoverButtons(entities: HassEntities, reg: Registries): SmartB
       entityIds: sw.map((e) => e.entity_id),
       channels: sw.map((e, i) => ({ label: sw.length > 1 ? t("Kanal {n}", { n: i + 1 }) : t("Düğme"), slots: switchSlots(e) })),
       battery,
+      source: labeled ? "label" : "name",
     });
   }
 
@@ -184,9 +184,53 @@ export function discoverButtons(entities: HassEntities, reg: Registries): SmartB
       entityIds: list.map((e) => e.entity_id),
       channels,
       battery,
+      source: "event",
     });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, "tr"));
+}
+
+function switchEntitiesOf(deviceId: string, entities: HassEntities, reg: Registries): HassEntity[] {
+  return reg.entities
+    .filter((r) => r.device_id === deviceId && !r.disabled_by && !r.entity_category && SWITCH_DOMAINS.has(r.entity_id.split(".")[0]))
+    .map((r) => entities[r.entity_id])
+    .filter((e): e is HassEntity => !!e)
+    .sort((a, b) => trailingNum(a.entity_id) - trailingNum(b.entity_id) || a.entity_id.localeCompare(b.entity_id));
+}
+
+export interface ButtonCandidate {
+  deviceId: string;
+  name: string;
+  area: string;
+  model: string;
+}
+
+/** Düğme olarak eklenebilecek cihazlar: açılıp kapanan (anahtar/ışık) varlığı olan, henüz düğme olmayanlar. */
+export function buttonCandidates(entities: HassEntities, reg: Registries, existing: SmartButton[]): ButtonCandidate[] {
+  const have = new Set(existing.map((b) => b.deviceId));
+  const areaName = new Map(reg.areas.map((a) => [a.area_id, a.name]));
+  return reg.devices
+    .filter((d) => !have.has(d.id) && switchEntitiesOf(d.id, entities, reg).length > 0)
+    .map((d) => ({
+      deviceId: d.id,
+      name: d.name_by_user || d.name || d.id,
+      area: (d.area_id && areaName.get(d.area_id)) || t("Odasız"),
+      model: d.model ?? "",
+    }))
+    .sort((a, b) => a.area.localeCompare(b.area, "tr") || a.name.localeCompare(b.name, "tr"));
+}
+
+/** Cihaza "Akıllı Düğme" etiketini ekler ya da kaldırır; etiket yoksa önce oluşturur. */
+export async function setButtonLabel(conn: Connection, deviceId: string, on: boolean, current: string[]) {
+  if (on) {
+    const labels = await conn.sendMessagePromise<{ label_id: string }[]>({ type: "config/label_registry/list" });
+    if (!labels.some((l) => l.label_id === BUTTON_LABEL)) {
+      // HA, etiket kimliğini addan üretir: "Akıllı Düğme" → akilli_dugme
+      await conn.sendMessagePromise({ type: "config/label_registry/create", name: "Akıllı Düğme", icon: "mdi:gesture-tap-button" });
+    }
+  }
+  const labels = on ? [...new Set([...current, BUTTON_LABEL])] : current.filter((l) => l !== BUTTON_LABEL);
+  await conn.sendMessagePromise({ type: "config/device_registry/update", device_id: deviceId, labels });
 }
 
 /* ================= Atama modeli ================= */
