@@ -80,7 +80,7 @@ export default function MatterAdd() {
   );
 }
 
-function NewDevice({ device }: { device: DeviceEntry }) {
+export function NewDevice({ device }: { device: DeviceEntry }) {
   const { conn, registries } = useHa();
   const [name, setName] = useState(device.name_by_user || device.name || "");
   const [area, setArea] = useState(device.area_id ?? "");

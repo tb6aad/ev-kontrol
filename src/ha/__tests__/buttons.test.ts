@@ -66,3 +66,21 @@ describe("Matter kurulum kodu", () => {
     expect(normalizeCode("1234-567")).toEqual({ ok: false, reason: "format" });
   });
 });
+
+describe("Tapo", () => {
+  it("IP doğrulama ve hub seçimi", async () => {
+    const { validHost, tapoHubs } = await import("../tapo");
+    expect(validHost("192.168.68.50")).toBe(true);
+    expect(validHost(" 192.168.68.50 ")).toBe(true);
+    expect(validHost("192.168 .1")).toBe(false);
+    expect(validHost("")).toBe(false);
+    const hubs = tapoHubs([
+      { id: "h", name: "Akıllı Hub", name_by_user: null, area_id: null, model: "H100", identifiers: [["tapo", "x"]] },
+      { id: "p", name: "Priz", name_by_user: null, area_id: null, model: "P100", identifiers: [["tapo", "y"]] },
+      { id: "m", name: "Matter hub", name_by_user: null, area_id: null, model: "H100", identifiers: [["matter", "z"]] },
+    ]);
+    expect(hubs.map((h) => h.id)).toEqual(["h"]);
+    const { isNotTapo } = await import("../tapo");
+    expect(["M4R", "X20", "Deco M5", "P100", "L530", "H100", "S210", "P110M", "T100"].map(isNotTapo)).toEqual([true, true, true, false, false, false, false, false, false]);
+  });
+});

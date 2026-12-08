@@ -10,6 +10,7 @@ import { LANGS, t } from "../i18n";
 import Toggle from "../components/Toggle";
 import Icon from "../ui/Icon";
 import MatterAdd from "../components/MatterAdd";
+import TapoAdd from "../components/TapoAdd";
 
 interface Props {
   onLogout: () => void;
@@ -70,6 +71,8 @@ export default function SettingsPage({ onLogout }: Props) {
       </section>
 
       <MatterAdd />
+
+      <TapoAdd />
 
       {isTauri() && <DesktopSettings />}
 

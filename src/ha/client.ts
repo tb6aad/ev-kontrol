@@ -24,6 +24,8 @@ export interface DeviceEntry {
   manufacturer?: string | null;
   labels?: string[];
   identifiers?: [string, string][];
+  config_entries?: string[];
+  via_device_id?: string | null;
 }
 export interface EntityEntry {
   entity_id: string;

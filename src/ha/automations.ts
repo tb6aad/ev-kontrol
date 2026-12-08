@@ -53,7 +53,7 @@ export function runNow(conn: Connection, entityId: string) {
 
 /* ---------- REST (oluştur / sil) ---------- */
 
-async function rest(baseUrl: string, token: string, method: string, path: string, body?: unknown) {
+export async function rest(baseUrl: string, token: string, method: string, path: string, body?: unknown) {
   const f = isTauri() ? tauriFetch : window.fetch.bind(window);
   const res = await f(`${baseUrl.replace(/\/+$/, "")}${path}`, {
     method,
