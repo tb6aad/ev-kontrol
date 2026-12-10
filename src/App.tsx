@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Connection, HassEntities } from "home-assistant-js-websocket";
 import { ERR_INVALID_AUTH } from "home-assistant-js-websocket";
 import { connect, fetchRegistries, findMovedHa, watchEntities, watchRegistries, Registries } from "./ha/client";
+import { createDemoConnection, DEMO_TOKEN, DEMO_URL, isDemo } from "./ha/demo";
 import { HaSettings, loadSettings, saveSettings, clearSettings, lastUrl } from "./ha/settings";
 import { activeStats, buildDevices } from "./ha/devices";
 import { fmtWatts, livePower } from "./ha/energy";
@@ -173,6 +174,28 @@ function AppInner() {
     [notify, onEntities],
   );
 
+  /** Geliştirici modu: HA olmadan örnek evle aç. Hiçbir şey kaydedilmez. */
+  const startDemo = useCallback(async () => {
+    cancelRef.current = true;
+    unsubRef.current?.();
+    const demo = createDemoConnection();
+    const s: HaSettings = { url: DEMO_URL, token: DEMO_TOKEN };
+    setError(null);
+    setShowLogin(false);
+    setSettings(s);
+    setRegistries(await fetchRegistries(demo.conn));
+    const unsubEntities = demo.watchEntities(onEntities);
+    const unsubRegistry = watchRegistries(demo.conn, setRegistries);
+    unsubRef.current = () => {
+      unsubEntities();
+      unsubRegistry();
+    };
+    setConn(demo.conn);
+    setStatus("connected");
+    setBusy(false);
+    notify("info", t("Geliştirici modu: örnek evle açıldı, Home Assistant'a bağlanılmadı."), { key: "demo" });
+  }, [notify, onEntities]);
+
   // Kayıtlı giriş varsa otomatik bağlan
   useEffect(() => {
     loadSettings()
@@ -198,8 +221,11 @@ function AppInner() {
   async function logout() {
     unsubRef.current?.();
     conn?.close();
-    await clearSettings();
-    setSaved(null);
+    const demo = settings && isDemo(settings.url);
+    if (!demo) {
+      await clearSettings();
+      setSaved(null);
+    }
     setSettings(null);
     setConn(null);
     setEntities({});
@@ -252,6 +278,7 @@ function AppInner() {
         hasSavedToken={!!saved}
         error={error}
         busy={busy}
+        onDemo={startDemo}
         onSubmit={(s) => {
           // Token alanı boş bırakıldıysa kayıtlı token kullanılır
           const token = s.token || saved?.token || "";
@@ -294,6 +321,12 @@ function AppInner() {
           />
           <div className="main">
             <Header title={title} summary={summary} status={status} onSettings={() => setPage("settings")} />
+            {isDemo(settings.url) && (
+              <div className="offline-banner demo-banner" role="status">
+                <Icon name="alert" size={16} />
+                {t("Geliştirici modu: örnek verilerle çalışıyor, değişiklikler kaydedilmez. Çıkmak için Ayarlar → Çıkış.")}
+              </div>
+            )}
             {!connected && (
               <div className="offline-banner" role="alert">
                 <Icon name="alert" size={16} />

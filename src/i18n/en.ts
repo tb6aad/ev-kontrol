@@ -4,6 +4,8 @@ const en: Record<string, string> = {
   "Bağlantı yeniden sağlandı.": "Connection restored.",
   "Token geçersiz hale geldi; yeniden giriş gerekli.": "The token is no longer valid; please sign in again.",
   "Token geçersiz.": "Invalid token.",
+  "Geliştirici modu: örnek evle açıldı, Home Assistant'a bağlanılmadı.": "Developer mode: opened with a sample home, not connected to Home Assistant.",
+  "Geliştirici modu: örnek verilerle çalışıyor, değişiklikler kaydedilmez. Çıkmak için Ayarlar → Çıkış.": "Developer mode: running on sample data, changes are not saved. To leave, go to Settings → Sign out.",
   "Kayıtlı token okunamadı: {e}": "Could not read the saved token: {e}",
   "Bağlanıyor…": "Connecting…",
   "Home Assistant'a bağlanılıyor…": "Connecting to Home Assistant…",

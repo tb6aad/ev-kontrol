@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { HaSettings } from "../ha/settings";
 import { t } from "../i18n";
@@ -10,11 +10,27 @@ interface Props {
   error: string | null;
   busy: boolean;
   onSubmit: (s: HaSettings) => void;
+  /** Başlığa art arda 5 tıklama: HA olmadan geliştirici moduna gir */
+  onDemo?: () => void;
 }
 
-export default function Login({ initial, hasSavedToken, error, busy, onSubmit }: Props) {
+const DEMO_TAPS = 5;
+const DEMO_WINDOW_MS = 3000;
+
+export default function Login({ initial, hasSavedToken, error, busy, onSubmit, onDemo }: Props) {
   const [url, setUrl] = useState(initial?.url ?? "http://homeassistant.local:8123");
   const [token, setToken] = useState(initial?.token ?? "");
+  const taps = useRef<number[]>([]);
+
+  function onTitleTap() {
+    if (!onDemo) return;
+    const t0 = Date.now();
+    taps.current = [...taps.current.filter((x) => t0 - x < DEMO_WINDOW_MS), t0];
+    if (taps.current.length >= DEMO_TAPS) {
+      taps.current = [];
+      onDemo();
+    }
+  }
 
   return (
     <div className="login">
@@ -25,7 +41,7 @@ export default function Login({ initial, hasSavedToken, error, busy, onSubmit }:
           onSubmit({ url: url.trim(), token: token.trim() });
         }}
       >
-        <h1>Ev Kontrol</h1>
+        <h1 onClick={onTitleTap} style={{ userSelect: "none" }}>Ev Kontrol</h1>
         <p className="muted">{t("Home Assistant'a bağlan")}</p>
 
         <label>

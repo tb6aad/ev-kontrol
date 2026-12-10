@@ -445,3 +445,6 @@ button.widget { color: inherit; transition: border-color var(--t-fast); }
 .danger-link { color: var(--bad); }
 .room-confirm { margin: 6px 0 10px; }
 .room-select { min-width: 160px; padding: 4px 8px; }
+
+/* Geliştirici modu şeridi */
+.demo-banner { background: rgba(96, 165, 250, .1); color: var(--info); border-bottom-color: rgba(96, 165, 250, .3); }
