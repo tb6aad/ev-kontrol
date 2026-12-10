@@ -47,6 +47,16 @@ describe("çok kanallı anahtar", () => {
     ]);
     expect(guessKind(parts[0])).toBe("light");
   });
+  it("adı değiştirilmiş kanallar özgün numarayla bölünür ve kendi adını taşır", async () => {
+    const { splitChannels } = await import("../devices");
+    const a = ent("switch.lamba", "Yatak Odası Lambası");
+    const b = ent("switch.tus", "Yatak Odası Başlık Tuşu");
+    const parts = splitChannels({ key: "dev", name: "Yatak Odası", area: "Yatak", areaId: "y", deviceId: "dev", entities: [a, b], primary: a, chan: { "switch.lamba": "1", "switch.tus": "2" } });
+    expect(parts.map((p) => [p.key, p.name])).toEqual([
+      ["dev#1", "Yatak Odası Lambası"],
+      ["dev#2", "Yatak Odası Başlık Tuşu"],
+    ]);
+  });
   it("tek kanallı cihaz bölünmez; adı düğme olan ne ışık ne priz", async () => {
     const { splitChannels } = await import("../devices");
     const a = ent("switch.x", "Abajur");

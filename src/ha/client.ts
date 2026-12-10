@@ -34,6 +34,8 @@ export interface EntityEntry {
   hidden_by: string | null;
   disabled_by: string | null;
   entity_category: string | null;
+  /** Entegrasyonun verdiği ad (ör. "Anahtar (2)"); kullanıcı adı değiştirse de kalır */
+  original_name?: string | null;
 }
 
 export interface Registries {

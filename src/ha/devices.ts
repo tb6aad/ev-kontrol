@@ -30,6 +30,8 @@ export interface DeviceItem {
   entities: HassEntity[];
   primary: HassEntity;
   power?: HassEntity;
+  /** entity_id → kanal no, entegrasyonun özgün adından ("Anahtar (2)") */
+  chan?: Record<string, string>;
 }
 
 export const domainOf = (id: string) => id.split(".")[0];
@@ -61,7 +63,7 @@ export function buildDevices(entities: HassEntities, reg: Registries): DeviceIte
   const devices = new Map(reg.devices.map((d) => [d.id, d]));
   const entReg = new Map(reg.entities.map((e) => [e.entity_id, e]));
 
-  const groups = new Map<string, { name: string; areaId: string | null; list: HassEntity[] }>();
+  const groups = new Map<string, { name: string; areaId: string | null; list: HassEntity[]; chan: Record<string, string> }>();
 
   for (const e of Object.values(entities)) {
     if (HIDDEN_DOMAINS.has(domainOf(e.entity_id))) continue;
@@ -75,10 +77,13 @@ export function buildDevices(entities: HassEntities, reg: Registries): DeviceIte
         name: dev ? dev.name_by_user || dev.name || friendly(e) : friendly(e),
         areaId: r?.area_id ?? dev?.area_id ?? null,
         list: [],
+        chan: {},
       });
     }
     const g = groups.get(key)!;
     g.list.push(e);
+    const n = r?.original_name ? numberIn(r.original_name) : undefined;
+    if (n) g.chan[e.entity_id] = n;
     // Varlığın kendi alanı varsa cihazın alanını ezer (ilk bulunan yeter)
     if (!g.areaId && r?.area_id) g.areaId = r.area_id;
   }
@@ -102,13 +107,15 @@ export function buildDevices(entities: HassEntities, reg: Registries): DeviceIte
       entities: sorted,
       primary: sorted[0],
       power: power !== sorted[0] ? power : undefined,
+      chan: g.chan,
     });
   }
   return out.flatMap(splitChannels);
 }
 
 /** "… Anahtar (2)" → 2 */
-const channelNo = (e: HassEntity) => /\((\d+)\)\s*$/.exec(friendly(e))?.[1];
+const numberIn = (s: string) => /\((\d+)\)\s*$/.exec(s)?.[1];
+const channelNo = (d: DeviceItem, e: HassEntity) => d.chan?.[e.entity_id] ?? numberIn(friendly(e));
 
 /**
  * Çok kanallı anahtarlar (ör. Sonoff M5 ikili): cihazda numaralı birden çok switch/light
@@ -118,15 +125,17 @@ const channelNo = (e: HassEntity) => /\((\d+)\)\s*$/.exec(friendly(e))?.[1];
 export function splitChannels(d: DeviceItem): DeviceItem[] {
   const dom = domainOf(d.primary.entity_id);
   if (dom !== "switch" && dom !== "light") return [d];
-  const channels = d.entities.filter((e) => domainOf(e.entity_id) === dom && channelNo(e));
+  const channels = d.entities.filter((e) => domainOf(e.entity_id) === dom && channelNo(d, e));
   if (channels.length < 2) return [d];
   return channels.map((ch) => {
-    const n = channelNo(ch)!;
+    const n = channelNo(d, ch)!;
+    // Kullanıcı kanala kendi adını verdiyse (ör. "Yatak Odası Lambası") o ad kullanılır
+    const renamed = !numberIn(friendly(ch));
     return {
       ...d,
       key: `${d.key}#${n}`,
-      name: `${d.name}.${n}`,
-      entities: [ch, ...d.entities.filter((e) => e !== ch && channelNo(e) === n)],
+      name: renamed ? friendly(ch) : `${d.name}.${n}`,
+      entities: [ch, ...d.entities.filter((e) => e !== ch && channelNo(d, e) === n)],
       primary: ch,
       power: undefined,
     };
